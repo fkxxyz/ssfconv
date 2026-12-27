@@ -22,10 +22,10 @@ python3 ssfconv                                # batch: sougou/*.ssf
 
 ## Dependencies
 
-Third-party: `pycryptodome` (`Crypto.Cipher.AES`), `Pillow` (`PIL`), `numpy`. Everything else is stdlib. No package manager, lockfile, or packaging metadata.
+Third-party: `pycryptodome` (`Crypto.Cipher.AES`), `Pillow` (`PIL`, `ImageStat`). Everything else is stdlib. No package manager, lockfile, or packaging metadata.
 
 ```sh
-pip install pycryptodome pillow numpy
+pip install pycryptodome pillow
 ```
 
 ## Architecture
@@ -44,5 +44,5 @@ pip install pycryptodome pillow numpy
 - `--zip` is declared with `action='store_true', default=True`, so it is always on; use `--no-zip` for a directory output.
 - `encrypted` cannot be selected: `--type` only accepts `fcitx`, `fcitx5`, `dir`. The `encrypted` branch in `main()` reports "not implemented" and returns 1; code after `exit(main(args))` at the bottom of the file is unreachable.
 - `-t dir` only extracts the skin archive (still packed as ZIP unless `--no-zip`).
-- Image helpers raise `ValueError` for empty paths or out-of-range dimensions; pixel averaging is a numpy per-pixel loop.
+- Image helpers raise `ValueError` for empty paths or out-of-range dimensions; pixel averaging uses Pillow `ImageStat` with the alpha channel as a mask.
 - No tests, linter config, or CI — verify changes by running the CLI manually on a real `.ssf` file.

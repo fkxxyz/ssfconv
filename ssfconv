@@ -9,8 +9,7 @@ import io
 import os
 import sys
 import configparser
-from PIL import Image, ImageDraw
-import numpy as np
+from PIL import Image, ImageDraw, ImageStat
 import argparse
 import tempfile
 import shutil
@@ -89,9 +88,9 @@ def getImageAvg(image_path, area = (0, 0, 0, 0)):
         返回 (r,g,b) 三元组
     """
     # 读取到图片
-    image = Image.open(image_path)
+    image = Image.open(image_path).convert('RGBA')
     size = image.size
-    
+
     # 确定区域
     x1 = area[0] % size[0]
     x2 = area[1] % size[0]
@@ -99,7 +98,7 @@ def getImageAvg(image_path, area = (0, 0, 0, 0)):
     y2 = area[3] % size[1]
     if x2 == 0: x2 = size[0]
     if y2 == 0: y2 = size[1]
-    
+
     if x1 > x2:
         t = x1; x1 = x2; x2 = t
     if y1 > y2:
@@ -114,32 +113,12 @@ def getImageAvg(image_path, area = (0, 0, 0, 0)):
             y2 += 1
         else:
             y1 -= 1
-    
-    # 算出区域内所有象素点的平均值
-    a = np.asarray(image, dtype=np.int64)
-    r = g = b = 0
-    count = 0
-    if a.shape[2] == 4:
-        for y in range(y1, y2):
-            for x in range(x1, x2):
-                if a[y][x][3] > 0:
-                    r += a[y][x][0]
-                    g += a[y][x][1]
-                    b += a[y][x][2]
-                    count += 1
-    else:
-        for y in range(y1, y2):
-            for x in range(x1, x2):
-                r += a[y][x][0]
-                g += a[y][x][1]
-                b += a[y][x][2]
-                count += 1
-    if count == 0:
-        count = 1
-    r //= count
-    g //= count
-    b //= count
-    return (r, g, b)
+
+    # 算出区域内所有非透明象素点的平均值
+    region = image.crop((x1, y1, x2, y2))
+    stat = ImageStat.Stat(region.convert('RGB'), region.getchannel('A'))
+    count = stat.count[0] or 1
+    return tuple(int(s) // count for s in stat.sum)
     
 def rgbDist(c1, c2):
     """
@@ -182,6 +161,16 @@ def savePolygon(size, points, color, out_file):
     draw = ImageDraw.Draw(img)
     draw.polygon(points, fill = color)
     img.save(out_file)
+
+
+# 用纯色替换图片的 RGB 值，保留原 alpha 通道
+def recolorImage(src, color, out_file):
+    if hasattr(src, 'seek'):
+        src.seek(0)
+    img = Image.open(src).convert('RGBA')
+    solid = Image.new('RGBA', img.size, color + (255,))
+    solid.putalpha(img.getchannel('A'))
+    solid.save(out_file)
 
 
 
@@ -672,16 +661,7 @@ def ssf2fcitx(skin_dir):
     }
     
     # 用纯背景色构建出本主题的 menu.png
-    img = Image.open(default_menu_img_path)
-    a = np.array(img)
-    for i in range(len(a)): 
-        for j in range(len(a[0])):
-            if a[i][j][3]: 
-                a[i][j][0] = back_color[0]
-                a[i][j][1] = back_color[1]
-                a[i][j][2] = back_color[2]
-    img = Image.fromarray(a)
-    img.save(skin_dir + os.sep + 'menu.png')
+    recolorImage(default_menu_img_path, back_color, skin_dir + os.sep + 'menu.png')
 
     skin['SkinMenu'] = {
         # 背景图片
@@ -1062,16 +1042,7 @@ def ssf2fcitx5(skin_dir):
         # 构建纯色背景
 
         # 用纯背景色构建出本主题的 menu.png
-        img = Image.open(default_menu_img_path)
-        a = np.array(img)
-        for i in range(len(a)): 
-            for j in range(len(a[0])):
-                if a[i][j][3]: 
-                    a[i][j][0] = back_color[0]
-                    a[i][j][1] = back_color[1]
-                    a[i][j][2] = back_color[2]
-        img = Image.fromarray(a)
-        img.save(skin_dir + os.sep + 'menu.png')
+        recolorImage(default_menu_img_path, back_color, skin_dir + os.sep + 'menu.png')
 
         # 背景图片
         skin['Menu/Background'] = {
@@ -1123,16 +1094,7 @@ def ssf2fcitx5(skin_dir):
     }
 
     # 用纯背景色构建出本主题的 radio.png
-    img = Image.open(default_radio_img_path)
-    a = np.array(img)
-    for i in range(len(a)): 
-        for j in range(len(a[0])):
-            if a[i][j][3]: 
-                a[i][j][0] = other_color[0]
-                a[i][j][1] = other_color[1]
-                a[i][j][2] = other_color[2]
-    img = Image.fromarray(a)
-    img.save(skin_dir + os.sep + 'radio.png')
+    recolorImage(default_radio_img_path, other_color, skin_dir + os.sep + 'radio.png')
 
     # 复选框图片
     skin['Menu/CheckBox'] = {
